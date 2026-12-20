@@ -40,6 +40,15 @@ export function newMemoId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/** useSyncExternalStore 用: 生の保存文字列（変わらなければ同一値） */
+export function memosSnapshot(): string {
+  return localStorage.getItem(KEY) ?? '[]'
+}
+
+export function parseMemos(raw: string): Memo[] {
+  try { return JSON.parse(raw) as Memo[] } catch { return [] }
+}
+
 export function loadMemos(): Memo[] {
   try {
     const raw = localStorage.getItem(KEY)
@@ -105,6 +114,15 @@ export function formatLake(c: MemoConditions): string | null {
   if (c.lakeLevel !== undefined) parts.push(`水位${c.lakeLevel > 0 ? '+' : ''}${c.lakeLevel}cm`)
   if (c.discharge !== undefined) parts.push(`放流${c.discharge}m³/s`)
   return parts.length ? parts.join(' / ') : null
+}
+
+/** タナ（m）。新形式は数値欄、旧形式は「スプーン赤金 / 25m」のような自由入力から読み取る */
+export function memoTana(m: Memo): number | null {
+  if (typeof m.tana === 'number') return m.tana
+  const hit = m.tackle?.match(/(\d+(?:\.\d+)?)\s*(?:m|ｍ|メートル)(?![a-zA-Z])/)
+  if (!hit) return null
+  const v = parseFloat(hit[1])
+  return v >= 0 && v <= 100 ? v : null
 }
 
 export function tackleLine(m: Memo): string | null {

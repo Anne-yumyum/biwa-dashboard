@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import {
   loadMemos, deleteMemo, importMemos, memoToText, formatDateTime, formatLatLon, catchSummary, formatLake, tackleLine, type Memo,
 } from '@/lib/memo'
@@ -56,6 +57,9 @@ export function MemoList() {
         </button>
         <input ref={fileRef} type="file" accept="application/json,.json" onChange={onImport} style={{ display: 'none' }} />
       </div>
+      <Link href="/analysis" style={{ display: 'block', textAlign: 'center', padding: 12, borderRadius: 10, background: '#1a2b4b', color: '#fff', fontSize: 14, fontWeight: 800, textDecoration: 'none' }}>
+        📊 条件別に分析（水温・タナ・風）
+      </Link>
       {msg && <p style={{ fontSize: 12, color: '#475569', textAlign: 'center' }}>{msg}</p>}
 
       {memos.length === 0 && (

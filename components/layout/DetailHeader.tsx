@@ -2,9 +2,10 @@ import Link from 'next/link'
 
 interface DetailHeaderProps {
   title: string
+  backHref?: string
 }
 
-export function DetailHeader({ title }: DetailHeaderProps) {
+export function DetailHeader({ title, backHref = '/' }: DetailHeaderProps) {
   return (
     <header
       style={{
@@ -21,7 +22,7 @@ export function DetailHeader({ title }: DetailHeaderProps) {
       }}
     >
       <Link
-        href="/"
+        href={backHref}
         style={{
           display: 'flex',
           alignItems: 'center',
