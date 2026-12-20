@@ -7,6 +7,12 @@ export interface MemoConditions {
   temperature?: number
   tideHigh?: string
   tideLow?: string
+  /** 表層水温 ℃（国交省 今津） */
+  waterTemp?: number
+  /** 琵琶湖水位 cm（BSL基準） */
+  lakeLevel?: number
+  /** 瀬田川洗堰 放流量 m³/s */
+  discharge?: number
 }
 
 export interface Memo {
@@ -22,11 +28,17 @@ export interface Memo {
   sizes?: string[]
   size?: string
   tackle: string
+  /** タナ（m）。集計用に数値で持つ */
+  tana?: number
   note: string
   conditions: MemoConditions
 }
 
 const KEY = 'biwamasu-navi:memos'
+
+export function newMemoId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
 
 export function loadMemos(): Memo[] {
   try {
@@ -87,6 +99,19 @@ export function formatLatLon(m: Memo): string | null {
   return `北緯 ${m.lat.toFixed(5)}° / 東経 ${m.lon.toFixed(5)}°`
 }
 
+export function formatLake(c: MemoConditions): string | null {
+  const parts: string[] = []
+  if (c.waterTemp !== undefined) parts.push(`水温${c.waterTemp}℃`)
+  if (c.lakeLevel !== undefined) parts.push(`水位${c.lakeLevel > 0 ? '+' : ''}${c.lakeLevel}cm`)
+  if (c.discharge !== undefined) parts.push(`放流${c.discharge}m³/s`)
+  return parts.length ? parts.join(' / ') : null
+}
+
+export function tackleLine(m: Memo): string | null {
+  const parts = [m.tackle, m.tana !== undefined ? `タナ${m.tana}m` : ''].filter(Boolean)
+  return parts.length ? parts.join(' / ') : null
+}
+
 export function memoToText(m: Memo): string {
   const c = m.conditions
   const lines = [
@@ -97,12 +122,15 @@ export function memoToText(m: Memo): string {
   const ll = formatLatLon(m)
   if (ll) lines.push(`🧭 ${ll}`)
   lines.push(`🐟 ${catchSummary(m)}`)
-  if (m.tackle) lines.push(`🎣 ${m.tackle}`)
+  const tk = tackleLine(m)
+  if (tk) lines.push(`🎣 ${tk}`)
   const wind = c.windSpeed !== undefined
     ? `🌬 ${c.windDirection ?? ''} ${c.windSpeed}m/s（突風${c.windGust ?? '-'}m/s）`
     : null
   if (wind) lines.push(wind)
   if (c.weather) lines.push(`🌤 ${c.weather}${c.temperature !== undefined ? ` ${c.temperature}℃` : ''}`)
+  const lake = formatLake(c)
+  if (lake) lines.push(`💧 ${lake}`)
   if (c.tideHigh || c.tideLow) lines.push(`🌊 満潮${c.tideHigh ?? '-'} / 干潮${c.tideLow ?? '-'}`)
   if (m.note) lines.push(`📝 ${m.note}`)
   return lines.join('\n')

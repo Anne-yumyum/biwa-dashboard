@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import {
-  loadMemos, deleteMemo, importMemos, memoToText, formatDateTime, formatLatLon, catchSummary, type Memo,
+  loadMemos, deleteMemo, importMemos, memoToText, formatDateTime, formatLatLon, catchSummary, formatLake, tackleLine, type Memo,
 } from '@/lib/memo'
 import { CopyButton } from './CopyButton'
 
@@ -78,10 +78,11 @@ export function MemoList() {
             <p style={{ fontSize: 12, color: '#334155', fontVariantNumeric: 'tabular-nums' }}>
               🧭 {formatLatLon(m) ?? '位置なし'}
             </p>
-            {m.tackle && <p style={{ fontSize: 13, color: '#334155' }}>🎣 {m.tackle}</p>}
+            {tackleLine(m) && <p style={{ fontSize: 13, color: '#334155' }}>🎣 {tackleLine(m)}</p>}
             <p style={{ fontSize: 12, color: '#64748b' }}>
               🌬 {c.windDirection ?? ''} {c.windSpeed ?? '-'}m/s（突風{c.windGust ?? '-'}）{c.weather ? `・${c.weather}` : ''}{c.temperature !== undefined ? ` ${c.temperature}℃` : ''}
             </p>
+            {formatLake(c) && <p style={{ fontSize: 12, color: '#64748b' }}>💧 {formatLake(c)}</p>}
             {(c.tideHigh || c.tideLow) && <p style={{ fontSize: 12, color: '#64748b' }}>🌊 満潮{c.tideHigh ?? '-'} / 干潮{c.tideLow ?? '-'}</p>}
             {m.note && <p style={{ fontSize: 13, color: '#334155' }}>📝 {m.note}</p>}
             <div style={{ marginTop: 4 }}>

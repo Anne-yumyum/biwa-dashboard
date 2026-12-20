@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import Link from 'next/link'
-import { addMemo, memoToText, type Memo, type MemoConditions } from '@/lib/memo'
+import { addMemo, memoToText, formatLake, newMemoId, type Memo, type MemoConditions } from '@/lib/memo'
+import type { LakeSnapshot } from '@/app/api/lake/route'
 import { CopyButton } from './CopyButton'
 import { AREAS } from '@/lib/areas'
 
@@ -18,6 +19,16 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#475569', marginBottom: 4 }
 
 type GpsState = { lat: number; lon: number } | 'loading' | 'denied' | null
+type LakeState = LakeSnapshot | 'loading' | 'error' | null
+
+function lakeConditions(lake: LakeState): Partial<MemoConditions> {
+  if (!lake || typeof lake !== 'object') return {}
+  const c: Partial<MemoConditions> = {}
+  if (lake.waterTemp !== null) c.waterTemp = lake.waterTemp
+  if (lake.lakeLevel !== null) c.lakeLevel = lake.lakeLevel
+  if (lake.discharge !== null) c.discharge = lake.discharge
+  return c
+}
 
 interface MemoFabProps {
   defaultAreaId: string
@@ -28,12 +39,14 @@ interface MemoFabProps {
 export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabProps) {
   const [open, setOpen] = useState(false)
   const [areaId, setAreaId] = useState(defaultAreaId)
-  const conditions = getConditions(areaId)
   const [gps, setGps] = useState<GpsState>(null)
+  const [lake, setLake] = useState<LakeState>(null)
+  const conditions: MemoConditions = { ...getConditions(areaId), ...lakeConditions(lake) }
   const [spot, setSpot] = useState('')
   const [count, setCount] = useState(1)
   const [maxSize, setMaxSize] = useState('')
   const [tackle, setTackle] = useState('')
+  const [tana, setTana] = useState('')
   const [note, setNote] = useState('')
   const [saved, setSaved] = useState<Memo | null>(null)
   const [error, setError] = useState('')
@@ -43,6 +56,11 @@ export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabP
     setAreaId(defaultAreaId)
     setSaved(null)
     setError('')
+    setLake('loading')
+    fetch('/api/lake', { signal: AbortSignal.timeout(15000) })
+      .then(r => (r.ok ? r.json() : Promise.reject()))
+      .then((d: LakeSnapshot) => setLake(d))
+      .catch(() => setLake('error'))
     if (!navigator.geolocation) { setGps('denied'); return }
     setGps('loading')
     navigator.geolocation.getCurrentPosition(
@@ -55,7 +73,7 @@ export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabP
   function close() {
     setOpen(false)
     if (saved) {
-      setSpot(''); setCount(1); setMaxSize(''); setTackle(''); setNote('')
+      setSpot(''); setCount(1); setMaxSize(''); setTackle(''); setTana(''); setNote('')
       setSaved(null)
     }
   }
@@ -65,13 +83,18 @@ export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabP
       setError('サイズは数字で入力してください')
       return
     }
+    const tanaNum = tana.trim() === '' ? undefined : Number(tana.trim())
+    if (tanaNum !== undefined && (!/^\d+(\.\d+)?$/.test(tana.trim()) || tanaNum > 100)) {
+      setError('タナは 0〜100 の数字（m）で入力してください')
+      return
+    }
     const memo: Memo = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: newMemoId(),
       createdAt: new Date().toISOString(),
       lat: typeof gps === 'object' && gps ? gps.lat : undefined,
       lon: typeof gps === 'object' && gps ? gps.lon : undefined,
       spot: spot.trim(), fish: 'ビワマス', count, maxSize: maxSize.trim(),
-      tackle: tackle.trim(), note: note.trim(),
+      tackle: tackle.trim(), tana: tanaNum, note: note.trim(),
       conditions,
     }
     if (!addMemo(memo)) { setError('保存できませんでした（端末の容量を確認）'); return }
@@ -166,6 +189,7 @@ export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabP
                 <div style={{ fontSize: 11, color: '#475569', background: '#e8f2f8', borderRadius: 10, padding: '8px 10px', lineHeight: 1.6 }}>
                   <p>🧭 {gps === 'loading' ? '位置を取得中…' : gps === 'denied' || gps === null ? '位置なし（許可されていません）' : `北緯 ${gps.lat.toFixed(5)}° / 東経 ${gps.lon.toFixed(5)}°`}</p>
                   <p>🌬 {conditions.area}　{conditions.windDirection ?? ''} {conditions.windSpeed ?? '-'}m/s（突風{conditions.windGust ?? '-'}）　{conditions.weather ?? ''}</p>
+                  <p>💧 {lake === 'loading' ? '水温・水位・放流量を取得中…' : formatLake(conditions) ?? '水温・水位・放流量を取得できませんでした'}</p>
                 </div>
 
                 <div style={{ display: 'flex', gap: 10 }}>
@@ -187,9 +211,15 @@ export function MemoFab({ defaultAreaId, getConditions, onSelectArea }: MemoFabP
                   <p style={labelStyle}>スポット名</p>
                   <input value={spot} onChange={e => setSpot(e.target.value)} placeholder="沖島北 水深30m" style={inputStyle} />
                 </div>
-                <div>
-                  <p style={labelStyle}>ルアー・タナ</p>
-                  <input value={tackle} onChange={e => setTackle(e.target.value)} placeholder="スプーン赤金 / 25m" style={inputStyle} />
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <div style={{ flex: 1.6 }}>
+                    <p style={labelStyle}>ルアー</p>
+                    <input value={tackle} onChange={e => setTackle(e.target.value)} placeholder="スプーン赤金" style={inputStyle} />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <p style={labelStyle}>タナ (m)</p>
+                    <input inputMode="decimal" value={tana} onChange={e => setTana(e.target.value)} placeholder="25" aria-label="タナ" style={{ ...inputStyle, textAlign: 'center' }} />
+                  </div>
                 </div>
                 <div>
                   <p style={labelStyle}>メモ</p>
